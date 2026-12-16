@@ -6,42 +6,93 @@ AViSha PIO Agent is a local-first, chat-oriented terminal environment for Platfo
 
 > Developed by [AViSha](https://avisha.id). This is an independent project and is not affiliated with or endorsed by PlatformIO.
 
-## Product principles
-- Chat-first interaction: describe the task naturally instead of memorizing command syntax.
-- Local-first: known PlatformIO commands work without an AI provider.
-- Token-efficient: send only task-relevant project context to AI.
-- Safe by design: typed action registry, validated arguments, explicit approval for risky operations.
-- Provider-neutral: AViSha is the default provider, with support planned for OpenAI-compatible endpoints.
-- Embedded-aware: understand boards, frameworks, dependencies, serial devices, and firmware diagnostics.
+## Current implementation
 
-## Planned capabilities
-- Indonesian, English, mixed-language, and typo-tolerant command understanding.
-- Multi-step plans such as upload followed by serial monitor.
-- Build, upload, clean, test, device listing, and serial monitor.
-- Incremental project scanning and context selection.
-- AI code explanation, generation, debugging, and reviewable diffs.
-- Embedded diagnostics for build errors, GPIO, RAM/Flash, dependencies, and serial output.
-- Environment doctor and isolated PlatformIO runtime management.
+**Prototype v0.2.0-dev.** The repository now includes:
+- Interactive terminal REPL with project-directory switching.
+- Local Indonesian/English command aliases and typo-tolerant matching.
+- Multi-step local command plans.
+- PlatformIO handlers for build, upload, clean, devices, test, and serial monitor.
+- Upload confirmation and sequential execution that stops after a failed step.
+- OpenAI-compatible chat-completions fallback for unrecognized/diagnostic requests.
+- Parser unit tests.
 
-## Current status
+This is an early prototype, not a production-ready release. The terminal UI is currently a simple standard-library REPL, not yet a full Bubble Tea interface. AI currently provides text assistance only; it cannot edit files or execute tools.
 
-**Early development — documentation and foundation scaffold only.** The interactive terminal, local intent engine, executor, AI integration, and PlatformIO handlers are not implemented yet. The MVP is not ready for daily use.
+## Quick start
 
-See [PLAN.md](PLAN.md), [ARCHITECTURE.md](ARCHITECTURE.md), and [docs/TECHNICAL_SPEC.md](docs/TECHNICAL_SPEC.md) for the implementation contract.
+Requirements:
+- Go 1.23 or newer to build from source.
+- PlatformIO Core available as `pio` on PATH for PlatformIO actions.
 
-## Initial development environment
-- Go version declared in go.mod.
-- Git.
-- PlatformIO Core for integration testing; the future application will detect or manage an isolated installation.
-- Windows 10/11 is the first target; Linux follows.
+Build:
 
-## Build scaffold
 ```bash
-go build ./...
-go run ./cmd/avisha-pio-agent version
+go test ./...
+go build -o avisha-pio-agent ./cmd/avisha-pio-agent
 ```
 
-## Engineering checks
+On Windows PowerShell:
+
+```powershell
+go test ./...
+go build -o avisha-pio-agent.exe ./cmd/avisha-pio-agent
+.\avisha-pio-agent.exe
+```
+
+## Local commands
+
+The following commands are interpreted locally and do not call an AI provider:
+
+| Input examples | Action |
+|---|---|
+| `build`, `compile`, `bikin firmware`, `buld` | Build |
+| `upload`, `flash`, `unggah firmware`, `uplod` | Upload (asks confirmation) |
+| `clean`, `bersihkan build` | Clean build artifacts |
+| `devices`, `lihat port` | List serial devices |
+| `test`, `jalankan test` | Run PlatformIO tests |
+| `monitor`, `buka serial monitor`, `monitr` | Open serial monitor |
+| `upload lalu buka serial monitor` | Upload, then monitor if upload succeeds |
+
+Application commands: `/help`, `/pwd`, `/cd <folder>`, `/version`, and `/exit`.
+
+Run the application from a PlatformIO project directory, or use `/cd` to switch directories. The PlatformIO executable can be overridden with `AVISHA_PIO_EXECUTABLE`.
+
+## Optional AI configuration
+
+The AI fallback uses an OpenAI-compatible `/chat/completions` endpoint. Set these environment variables:
+
+PowerShell:
+
+```powershell
+$env:AVISHA_AI_BASE_URL = "https://your-provider.example/v1"
+$env:AVISHA_AI_API_KEY = "your-api-key"
+$env:AVISHA_AI_MODEL = "your-model"
+.\avisha-pio-agent.exe
+```
+
+Linux/macOS:
+
+```bash
+export AVISHA_AI_BASE_URL="https://your-provider.example/v1"
+export AVISHA_AI_API_KEY="your-api-key"
+export AVISHA_AI_MODEL="your-model"
+./avisha-pio-agent
+```
+
+Do not commit API keys or paste them into project files. The current AI integration sends the user's prompt to the configured provider and returns text. It does not send a project scan, call local tools, or modify files.
+
+## Safety and current limitations
+
+- Local actions are selected from a fixed action set; arbitrary shell commands are not exposed.
+- Upload always asks for confirmation.
+- Multi-step execution stops if an earlier step fails.
+- AI output is displayed as text and is never executed.
+- The current prototype does not yet provide interactive port selection, a full TUI, project-aware context selection, AI file editing, or a dedicated in-app cancellation control.
+- PlatformIO must already be installed; automatic runtime installation is not implemented.
+
+## Development checks
+
 ```bash
 gofmt -w .
 go vet ./...
@@ -49,18 +100,15 @@ go test ./...
 go build ./...
 ```
 
-GitHub Actions runs formatting, vet, tests, and build on Windows and Linux.
+GitHub Actions is configured to run formatting, vet, tests, and build on Windows and Linux.
 
-## Safety
-- Never execute arbitrary model-generated shell commands.
-- Route local operations through registered handlers with validated arguments.
-- Clarify ambiguous upload targets and require approval for destructive changes.
-- Show proposed file changes as diffs and obtain approval before writing.
-- Do not silently replace or remove existing Python, PlatformIO, or system tools.
-- Keep API secrets out of source, project files, history, and logs.
+## Project documentation
 
-## Contributing
-See [CONTRIBUTING.md](CONTRIBUTING.md).
+- [Development roadmap](PLAN.md)
+- [Architecture](ARCHITECTURE.md)
+- [Technical specification](docs/TECHNICAL_SPEC.md)
+- [Contributing](CONTRIBUTING.md)
 
 ## License
+
 License has not been selected yet. Until a license is added, all rights are reserved by the copyright holder.
