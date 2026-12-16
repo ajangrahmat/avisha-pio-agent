@@ -1,13 +1,17 @@
 package main
 
 import (
+	"context"
 	"fmt"
 	"os"
+	"os/signal"
+
+	"github.com/ajangrahmat/avisha-pio-agent/internal/app"
 )
 
 const (
 	appName = "AViSha PIO Agent"
-	version = "0.1.0-dev"
+	version = "0.2.0-dev"
 )
 
 func main() {
@@ -16,9 +20,12 @@ func main() {
 		return
 	}
 
+	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt)
+	defer stop()
+
 	fmt.Printf("%s %s\n", appName, version)
-	fmt.Println("AI-powered PlatformIO development environment")
-	fmt.Println()
-	fmt.Println("The interactive terminal is under development.")
-	fmt.Println("Use 'avisha-pio-agent version' to display the version.")
+	if err := app.New().Run(ctx); err != nil {
+		fmt.Fprintf(os.Stderr, "AViSha PIO Agent: %v\n", err)
+		os.Exit(1)
+	}
 }
