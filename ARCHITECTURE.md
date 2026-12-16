@@ -1,109 +1,93 @@
-# Initial Architecture
+# Architecture
 
 ## Product model
+AViSha PIO Agent is a local-first, chat-oriented terminal environment specialized for PlatformIO and embedded development. It is not a general-purpose shell or a generic coding-agent clone.
 
-AViSha PIO Agent is a chat-oriented terminal application specialized for PlatformIO and embedded development. It is not intended to be a general-purpose shell or a generic coding-agent clone.
+Two execution paths:
+1. **Local intelligence:** deterministic parsing and typed registered handlers for known operations; no LLM request.
+2. **AI assistance:** provider-backed reasoning for coding, debugging, and explanation. AI cannot bypass local safety policy.
 
-The application has two execution paths:
-
-1. **Local intelligence:** deterministic parsing and registered handlers for known development commands. These actions do not call an LLM.
-2. **AI assistance:** provider-backed reasoning for coding, debugging, explanation, and requests that cannot be safely resolved by local rules.
-
-## High-level flow
-
+## System flow
 ```text
 User input
-   |
-   v
-Normalization and language-aware tokenization
-   |
-   v
-Intent detection and confidence evaluation
-   |
-   +---- Known and safe intent ----> Validated command registry
-   |                                      |
-   |                                      v
-   |                               PlatformIO adapter
-   |
-   +---- Complex or ambiguous ----> Clarification / AI router
-                                          |
-                                          v
-                                   Project context selector
-                                          |
-                                          v
-                                   AI provider interface
+  -> normalization and tokenization
+  -> intent parser and ambiguity evaluator
+  -> typed execution plan
+  -> safety policy and argument validation
+  -> registered handler
+  -> process manager / PlatformIO adapter
+  -> streamed output and structured result
+
+Complex coding or diagnostic request
+  -> project/context selector
+  -> AI provider
+  -> validated tool proposal or diff
+  -> approval gate
+  -> registered handler / controlled file writer
 ```
 
-## Proposed package boundaries
+## Package boundaries
+- cmd/avisha-pio-agent: entry point and command-line flags.
+- internal/app: lifecycle and dependency wiring.
+- internal/tui: Bubble Tea interface; no business logic.
+- internal/intelligence: normalization, dictionaries, fuzzy matching, parser, planner.
+- internal/executor: registry, policy, validation, process lifecycle.
+- internal/platformio: PlatformIO-specific adapters and typed operations.
+- internal/runtime: Python/PlatformIO detection and managed runtime.
+- internal/project: project discovery and metadata parsing.
+- internal/context: relevant-file selection, ignore rules, and context budgets.
+- internal/ai: provider abstraction, API client, agent orchestration.
+- internal/memory: SQLite persistence and migrations.
+- internal/config: configuration and secret references.
+- internal/diagnostics: doctor, error analysis, and environment checks.
 
-- `cmd/avisha-pio-agent`: application entry point.
-- `internal/tui`: interactive terminal presentation and input.
-- `internal/intelligence`: normalization, dictionaries, fuzzy matching, and intent parsing.
-- `internal/executor`: command registry, argument validation, process execution, cancellation, and safety policy.
-- `internal/platformio`: PlatformIO-specific operations.
-- `internal/project`: project scanning and board/framework detection.
-- `internal/context`: relevant-file selection and context budgeting.
-- `internal/ai`: provider abstraction, API client, and agent orchestration.
-- `internal/memory`: local history and project metadata persistence.
-- `internal/config`: configuration loading and validation.
+## Dependency direction
+UI depends on application interfaces. Intelligence produces typed plans and does not execute processes. Executor depends on handler interfaces and policy. PlatformIO adapters implement handler interfaces. AI can propose actions but must call the same planner/registry/policy path. Lower-level packages must not import the TUI.
 
-## Local command interpretation
-
-Matching order:
-
-1. Exact command and phrase matches.
-2. Registered aliases and synonyms.
-3. Typo-tolerant matching.
-4. Contextual intent evaluation.
-5. Clarification or AI fallback when confidence is insufficient.
-
-Fuzzy similarity alone must never authorize a high-impact operation. Safety classification, argument validation, target selection, and ambiguity checks are also required.
+## Intent model
+Natural language is converted to typed intent data, never directly to shell text. Matching order: exact phrase, registered alias, bounded fuzzy suggestion, contextual evaluation, then clarification/AI fallback.
 
 Examples:
-
-| User input | Intended local action |
+| Input | Intent |
 |---|---|
-| `build`, `compile`, `bikin firmware` | PlatformIO build |
-| `upload`, `flash`, `unggah` | Upload firmware |
-| `monitor`, `serial monitor` | Open serial monitor |
-| `devices`, `lihat port` | List connected devices |
-| `clean`, `bersihkan build` | Clean build artifacts |
+| build / compile / bikin firmware | platformio.build |
+| upload / flash / unggah | platformio.upload |
+| monitor / serial monitor | platformio.monitor |
+| devices / lihat port | platformio.devices |
+| kenapa upload gagal? | diagnostic request |
 
-A question such as “why did my upload fail?” is a diagnostic request, not an instruction to upload again.
+Fuzzy similarity alone must never authorize an action. Validate environment, arguments, risk, target, and prerequisites.
+
+## Multi-step planning
+Represent each step with action ID, validated arguments, dependency IDs, and policy decision. Execute in order. A dependent step runs only when prerequisites succeed. For example, upload then monitor must be two distinct steps; do not assume multiple PlatformIO targets can safely be combined into one invocation.
 
 ## Execution safety
+- Only registered actions can execute.
+- Use executable plus argument arrays; avoid shell invocation and interpolation.
+- Validate paths, ports, environments, baud rates, and flags.
+- Clarify ambiguous upload target before flashing.
+- Require explicit scoped approval for destructive changes and file writes.
+- Stream output, preserve exit codes, and support cancellation/timeouts.
+- Redact credentials from output and logs.
 
-- Only registered actions can be invoked by the local executor.
-- Each action owns its argument schema and validation.
-- No arbitrary command string is accepted from model output.
-- Destructive actions and ambiguous upload targets require confirmation.
-- Multi-step requests execute as an ordered plan; later steps run only when their prerequisites succeed.
-- Child processes should expose output, exit status, cancellation, and timeouts.
+## Context and AI efficiency
+- AI is optional for deterministic commands.
+- Inspect project metadata before source files.
+- Scan incrementally and cache content hashes.
+- Exclude secrets, ignored files, generated output, and oversized files by default.
+- Select files by task relevance and dependency relationships.
+- Enforce explicit context budgets and report measured versus estimated usage.
 
-## AI and context efficiency
+## Persistence
+SQLite stores conversation metadata, project preferences, cache metadata, and usage records. Use migrations and transactions. Secrets must be stored through an OS-appropriate secure mechanism, not plaintext SQLite.
 
-- AI is optional for deterministic local commands.
-- Scan projects incrementally and cache file metadata/hashes.
-- Select relevant files instead of sending the entire workspace.
-- Apply explicit context budgets.
-- Show token usage and request statistics when provider data is available.
-- Present proposed edits as diffs and require approval before writing.
-
-## PlatformIO integration
-
-The initial target is PlatformIO Core invoked through a managed runtime. The exact installation and process strategy will be validated during implementation. The application should detect existing installations before proposing any setup and must not silently replace them.
+## Terminal UI
+Bubble Tea is the planned TUI framework. Keep its model/update/view loop responsive by running process and provider work asynchronously and returning events to the UI. Do not write debug logs to the interactive terminal output.
 
 ## Platform support
+- First: Windows 10/11 x86_64.
+- Next: Linux x86_64.
+- Later: macOS.
 
-- First target: Windows 10/11.
-- Next target: Linux.
-- macOS: future consideration.
-
-## Decisions still open
-
-- Terminal UI details and keyboard interaction.
-- Minimum supported Go version.
-- Configuration format and secret storage.
-- SQLite schema and migration strategy.
-- Exact PlatformIO monitor lifecycle and port selection behavior.
-- License and contribution policy.
+## Current implementation status
+The repository currently contains a minimal Go entry point and project documentation. The interactive TUI, parser, executor, project scanner, AI integration, and PlatformIO handlers are not implemented.
