@@ -1,32 +1,35 @@
 # Development Roadmap
 
-This roadmap records intended work. A checked item means completed and verified, not merely designed.
+A checked item means code has been added to the repository. It does not mean the feature has passed runtime verification on every supported platform.
 
 ## Phase 0 — Foundation and engineering
 - [x] Create repository and Go module.
-- [x] Document product goals and initial safety principles.
+- [x] Document product goals and safety principles.
 - [x] Add technical specification and contribution guide.
-- [x] Add Windows/Linux CI for formatting, vet, tests, and build.
+- [x] Add Windows/Linux CI workflow.
+- [ ] Confirm CI has passed on Windows and Linux.
 - [ ] Select and document project license.
-- [ ] Add baseline unit tests and release conventions.
+- [ ] Add release conventions.
 
-## Phase 1 — Interactive terminal and local intelligence MVP
-- [ ] Bubble Tea chat interface with responsive input/output and history view.
-- [ ] Input normalization and tokenization.
-- [ ] Indonesian/English dictionaries, aliases, and mixed-language phrases.
-- [ ] Bounded typo-tolerant matching and ambiguity handling.
-- [ ] Typed intent and execution-plan model.
-- [ ] Risk policy and allowlisted command registry.
-- [ ] Process manager: streaming output, cancellation, timeout, exit status.
-- [ ] PlatformIO handlers: build, upload, clean, devices, test, monitor.
-- [ ] Sequential multi-step execution with dependency checks.
-- [ ] Parser and executor tests using fake handlers.
-
-**Acceptance:** local commands work with AI disabled; uncertain commands clarify; upload target ambiguity is resolved before flashing; dependent steps stop after failure; processes can be cancelled.
+## Phase 1 — Interactive terminal and local intelligence prototype
+- [x] Basic interactive terminal REPL.
+- [x] Input normalization.
+- [x] Indonesian/English aliases and common typo variants.
+- [x] Typed intent plan for supported actions.
+- [x] Sequential multi-step parsing.
+- [x] Fixed PlatformIO action set: build, upload, clean, devices, test, monitor.
+- [x] Upload confirmation.
+- [x] Stop subsequent steps when a step fails.
+- [x] Initial parser unit tests.
+- [ ] Full Bubble Tea interface, scrollback, and command history.
+- [ ] Rich argument parsing for environment, port, and baud rate.
+- [ ] Explicit port discovery and selection before upload when needed.
+- [ ] In-app cancellation and process lifecycle controls.
+- [ ] Executor tests using fake handlers and PlatformIO integration tests.
 
 ## Phase 2 — Project understanding and runtime
-- [ ] Project root and platformio.ini discovery.
-- [ ] Board/framework/environment/dependency inspection.
+- [ ] Project root and platformio.ini inspection.
+- [ ] Board/framework/environment/dependency detection.
 - [ ] Incremental file scanner with ignore rules and hash cache.
 - [ ] Windows PlatformIO runtime doctor.
 - [ ] Detect existing Python, Git, and PlatformIO installations.
@@ -34,11 +37,12 @@ This roadmap records intended work. A checked item means completed and verified,
 - [ ] Runtime diagnostics and repair only with explicit approval.
 
 ## Phase 3 — AI coding agent
-- [ ] OpenAI-compatible provider interface and AViSha defaults.
-- [ ] Secure configuration and secret handling.
+- [x] Initial OpenAI-compatible chat-completions client.
+- [x] Environment-variable configuration for endpoint, key, and model.
+- [ ] Provider-specific compatibility tests and robust error handling.
 - [ ] Task-aware context selection and context budgets.
-- [ ] Code explanation, generation, and debugging.
-- [ ] Tool-call validation through local registry.
+- [ ] Code explanation, generation, and debugging with project context.
+- [ ] Validated tool-call interface through local registry.
 - [ ] Diff preview, approval, apply, and rollback strategy.
 - [ ] Token, cost, latency, and cache usage reporting.
 
@@ -57,11 +61,11 @@ This roadmap records intended work. A checked item means completed and verified,
 - [ ] Linux packaging.
 - [ ] Release documentation and support policy.
 
-## Non-negotiable engineering constraints
+## Non-negotiable constraints
 - No arbitrary shell execution from user or model text.
-- Keep deterministic local interpretation independent of AI availability.
-- Never silently overwrite user files or modify global Python/pip installations.
+- Deterministic local commands work independently of AI availability.
+- Never silently overwrite project files or modify global Python/pip installations.
 - Validate executable paths and arguments; do not interpolate user text into shell commands.
 - Treat provider output and project files as untrusted input.
 - Keep hardware integration tests opt-in and separate from unit tests.
-- Document implemented versus planned capabilities honestly.
+- Clearly distinguish implemented, tested, and planned capabilities.
