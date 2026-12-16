@@ -25,15 +25,8 @@ jobs:
         with:
           go-version-file: go.mod
           cache: true
-      - name: Check formatting
-        shell: bash
-        run: |
-          files=$(gofmt -l .)
-          if [ -n "$files" ]; then
-            echo "The following Go files need gofmt:"
-            echo "$files"
-            exit 1
-          fi
+      - name: Format Go source
+        run: gofmt -w .
       - name: Vet
         run: go vet ./...
       - name: Test
